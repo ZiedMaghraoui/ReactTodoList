@@ -1,0 +1,49 @@
+version: "3.9"
+
+services:
+  # React app (Production build + Nginx)
+  react-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: react-app
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+  # SonarQube for SAST
+  sonarqube:
+    image: sonarqube:lts-community
+    container_name: sonarqube
+    ports:
+      - "9000:9000"
+    environment:
+      - SONAR_ES_BOOTSTRAP_CHECKS_DISABLE=true
+    restart: unless-stopped
+
+  # PostgreSQL required by SonarQube
+  sonarqube-db:
+    image: postgres:15
+    container_name: sonarqube-db
+    environment:
+      - POSTGRES_USER=sonar
+      - POSTGRES_PASSWORD=sonar
+      - POSTGRES_DB=sonar
+    volumes:
+      - sonar_db:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  # OWASP Dependency-Check
+  dependency-check:
+    image: owasp/dependency-check:latest
+    container_name: dependency-check
+    volumes:
+      - ./reports:/src/reports
+      - dep_data:/usr/share/dependency-check/data
+      - .:/src
+    command: ["--scan", "/src", "--format", "HTML", "--out", "/src/reports"]
+    restart: "no"
+
+volumes:
+  sonar_db:
+  dep_data:
